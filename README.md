@@ -1,44 +1,44 @@
-# Financial document RAG — reproduction, ablations, negative results
+# Financial-document RAG: turning every link in the chain into a decision that can be measured and falsified
 
-I build and evaluate retrieval → rerank → answer pipelines over SEC filings and annual
-reports. Each repository below reproduces a published benchmark **on that benchmark's own
-metric convention**, then isolates where the pipeline actually loses points. Every repo
-ships the per-question outputs, the diagnostic scripts, and the attempts that failed.
+*5 public benchmarks · 5 repositories · MIT-licensed code · no data redistribution · every number recomputable from `results/`*
 
-If you open only one: [**ledger-eval**](https://github.com/ElvisChen-goodday/ledger-eval) —
-it is where the reproduction-first discipline that the other four rely on is demonstrated
-end to end.
+I am not chasing a single-point SOTA. I am answering one engineering question: which link in this chain is the real bottleneck. Each of the five repositories owns one link, and the conclusions corroborate one another — **the bottleneck is retrieval, not generation; structured priors pay far more than a stronger model.**
 
-| Repository | Task | Headline |
-|---|---|---|
-| [**ledger-eval**](https://github.com/ElvisChen-goodday/ledger-eval) | Two-stage ColBERT → cross-encoder page retrieval on LEDGER annual reports | R@5 **42.4** vs the paper's strongest baseline 37.0 — after reproducing their ColBERT to within 1pp on all three recall points. A fine-tuned reranker is worth **+15.95pp**; an untrained one is 3.1pp *worse than none* |
-| [**finder-bench**](https://github.com/ElvisChen-goodday/finder-bench) | Page-level RAG on FinDER — 497 10-Ks → 77,082 pages / 54,413 tables | RAGAS `answer_correctness` **0.464** over 679 held-out questions from 30 unseen companies (paper: 0.3006 narrative / 0.2282 numeric), with our own metric implementation audited to be 0.103 looser than stock |
-| [**finlongdocqa-rag**](https://github.com/ElvisChen-goodday/finlongdocqa-rag) | Long-report numerical QA with a two-state answer judge (NONE / MISSING) | Tol **47.67 → 50.48**, strict EM **38.17 → 40.29** on 1,462 questions — **42 fixed, 0 broken** |
-| [**finqa-table-qa**](https://github.com/ElvisChen-goodday/finqa-table-qa) | FinQA table QA: cell retrieval → A-id constrained program generation → execution | Strict execution accuracy **61.38%** on dev 883, vs FinQANet's 61.24% on test 1,147 — a different split, so read as parity, not a win |
-| [**finrank-baselines**](https://github.com/ElvisChen-goodday/finrank-baselines) | SEC-filing retrieval: sparse/dense → hybrid → metadata filtering → provenance rerank | Recall@10 **64.5**; metadata filtering alone is **+20pp**, swapping the embedding model is **+2.5pp** |
+## The five links
 
-## How these were measured
+1. **Retrieval** ([finrank-baselines](https://github.com/ElvisChen-goodday/finrank-baselines)): four families — sparse, dense, hybrid, metadata-filtered — aligned to the paper's own metric convention, to establish where the recall ceiling is.
+2. **Reranking** ([ledger-eval](https://github.com/ElvisChen-goodday/ledger-eval), shared across the whole stack): a two-stage ColBERT → cross-encoder pipeline that tests the claim "an untuned reranker is a net negative".
+3. **Cell extraction and program generation** ([finqa-table-qa](https://github.com/ElvisChen-goodday/finqa-table-qa)): cell-level candidates plus A-id constraints, so the model can only cite identifiers and never write a bare number.
+4. **Generation and judging** ([finlongdocqa-rag](https://github.com/ElvisChen-goodday/finlongdocqa-rag)): a two-state judge (NONE / MISSING) that re-retrieves only when an answer is provably incomplete, and repairs by union rather than replacement.
+5. **Orchestration and routing** ([finder-bench](https://github.com/ElvisChen-goodday/finder-bench)): a page-level corpus plus entity resolution plus a DeBERTa router (38 ms), replacing a per-question LLM call.
 
-- **Reproduce the convention before comparing.** LEDGER's `Recall@k` counts primary-source
-  pages only (`rel == 2`); under `rel ≥ 1` the same predictions score ~12pp differently —
-  enough to turn a 5pp lead into a 7pp deficit. The convention is stated next to every number,
-  and improvements are only claimed after the baseline lands within a point of the paper's.
-- **Comparisons only where both sides share a metric.** Our batched RAGAS faithfulness
-  implementation measures ~0.103 looser than stock `ragas`, so 0.905 ≈ 0.80 on the official
-  scale — on par with the paper, not ahead, and said so in the README.
-- **Ablate until the failure mode has a name.** Ledger: Hit@50 94.3% but Recall@10 60.9% means
-  the loss is in ranking, not recall. FinQA: retrieval is 7–10pp behind the paper while
-  conditional accuracy is 6pp ahead — the two cancel end to end.
-- **Publish what didn't work.** Replacing retrieved pages instead of unioning them (−2.0pp),
-  RRF fusion over BM25 + dense (0.4pp *below* dense alone), an off-the-shelf reranker on
-  numeric tables.
+## What each repository answers
 
-## Reproducibility
+| Repository | Link | Benchmark and scale | Key result |
+|---|---|---|---|
+| [finrank-baselines](https://github.com/ElvisChen-goodday/finrank-baselines) | Retrieval | FinRank, 1,185 queries / 5,230 passages | TF-IDF 33.01 and BM25 32.03, reproducing the paper within ±0.2pp; metadata filtering **60.94 (+20pp)**, while a stronger reranker adds only +2.47pp |
+| [ledger-eval](https://github.com/ElvisChen-goodday/ledger-eval) | Reranking | LEDGER, 2,000 / 10,000 queries | ColBERT→CE R@5 **42.42**, above the paper's strongest baseline 37.0; untuned reranker 21.15 < no reranker 24.26 |
+| [finqa-table-qa](https://github.com/ElvisChen-goodday/finqa-table-qa) | Cell extraction | FinQA dev 883 (paper reports test 1,147) | Strict Exe **61.38%** (FinQANet 61.24%); conditional accuracy 74.3% vs 68.3% |
+| [finlongdocqa-rag](https://github.com/ElvisChen-goodday/finlongdocqa-rag) | Judging | 1,462 questions / 97 held-out companies | Tol 47.67→**50.48**, strict EM 38.17→40.29, 42 fixed / 0 broken |
+| [finder-bench](https://github.com/ElvisChen-goodday/finder-bench) | Orchestration | FinDER, 497 10-Ks / 77,082 pages / 679 questions | RAGAS answer_correctness **0.464** (narrative 0.461 vs 0.3006, numeric 0.481 vs 0.2282) |
 
-Benchmark corpora, labels and model weights are not redistributed here — those licences are
-theirs. Each repo lists the fetch command, the pinned inputs, and a rescoring step that
-recomputes every reported number from published rankings plus the official qrels, with no
-model in the loop.
+## Four cross-repository conclusions (transferable to any document RAG)
+
+**① Structured priors are the biggest lever, and the cheapest one.** Filtering on ticker / year / doc_type adds +20pp on FinRank, while a stronger reranker adds +2.5pp; in FinDER, an entity hit adds a 0.15 weight to that company's pages at zero model cost.
+
+**② Fusion and wider pools are mostly negative.** RRF over dense and cross-encoder pulls R@5 down from 59.4% to 54.5% — fusion dilutes the reranker; widening the candidate pool to top-100 costs 8.1pp; FinQA has only 28.5 cells per question, and pre-filtering that pool to 24 silently drops 4.4% of the gold numbers.
+
+**③ A reranker must be fine-tuned, or not installed at all.** Qwen3-Reranker-0.6B untuned scores R@5 21.15, below the 24.26 of taking no reranker: a generic reranker orders by semantic relevance and demotes pages that are mostly numeric tables. Fine-tuned across benchmarks, it reaches 37.10 (+15.95pp).
+
+**④ The bottleneck is retrieval, not generation.** Of the 245 FinLongDocQA questions that triggered re-retrieval, 181 were still wrong afterwards, and in 160 of those (88.4%) the gold value was absent from the entire 20-page pool — invisible to the judge. In FinDER numeric questions only 46% of gold pages reach top-5, and the errors are wrong-row / wrong-fiscal-year, not arithmetic.
+
+## Method and boundaries (stated up front)
+
+- Judge and generator are the same model (Qwen4-35B-A3B), with no third-party validation; FinDER narrative answers measured a median of 148 words against a ≤90-word contract, and RAGAS is lenient about this, so the gap to the paper is not read as "beating" it.
+- Scale is subset-level and the conventions differ: LEDGER 2,000/10,000, FinLongDocQA 1,462/7,527, FinQA uses dev against the paper's test — so these are same-order reproductions, not SOTA claims.
+- No repository redistributes benchmark data: they contain code plus outputs that carry only `query_id` and `rank`. Every number is backed by per-question outputs under `results/` and can be recomputed against the official qrels without re-running a model.
+
+**One-line positioning:** what I do is not parameter tuning; it is turning "should this component be in the pipeline?" into an experiment that produces a number.
 
 ---
 
