@@ -1,5 +1,3 @@
-## Hi there 👋
-
 ### Financial document RAG — reproduction, ablations, negative results
 
 I build and evaluate retrieval → rerank → answer pipelines over SEC filings and annual
@@ -40,4 +38,5 @@ model in the loop.
 ---
 
 `chenziyincn@gmail.com` · Hong Kong
+
 
