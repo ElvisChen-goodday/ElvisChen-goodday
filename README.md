@@ -2,6 +2,8 @@
 
 **Financial AI · Retrieval · Evaluation · AI Assurance | Hong Kong**
 
+**Evaluation framework:** [financial-rag-eval](https://github.com/ElvisChen-goodday/financial-rag-eval)
+
 ## Where does financial RAG fail?
 
 A financial AI system can retrieve the right report, find the right table, and still produce the wrong answer.
