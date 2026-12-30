@@ -2,6 +2,8 @@
 
 **Financial AI · Retrieval · Evaluation · AI Assurance | Hong Kong**
 
+**No third-party validation.** In the Qwen4-based generation/judge experiments, judge and generator are the same model (Qwen4-35B-A3B).
+
 **Evaluation framework:** [financial-rag-eval](https://github.com/ElvisChen-goodday/financial-rag-eval)
 
 ## Where does financial RAG fail?
@@ -16,13 +18,16 @@ Across five public financial benchmarks, I study five distinct failure modes in 
 
 ## Five questions, five experiments
 
-| Research question | Benchmark | Key finding |
-|---|---|---|
-| 01 — Are we searching the right documents? | FinRank | With known filing metadata, filtering improved Recall@10 by 22.6pp, compared with 2.47pp from adding a reranker. |
-| 02 — Are we retrieving actual evidence? | LEDGER | Changing the relevance definition shifted recall by approximately 12pp on identical predictions. Fine-tuned reranking reached R@5 of 42.42 on a 2,000-query subset. |
-| 03 — Are we using the right numbers? | FinQA | Candidate-constrained program generation achieved 61.38% strict execution accuracy, comparable to FinQANet's 61.24% on the same development split. |
-| 04 — When should we retrieve again? | FinLongDocQA | Selective re-retrieval improved numerical tolerance accuracy by 2.8pp and strict EM by 2.1pp across 1,462 questions. |
-| 05 — Does every question need the same pipeline? | FinDER | A lightweight router separated numerical and narrative questions in 38 ms median latency, achieving 88.6% numerical recall across a benchmark built on 77,082 pages. |
+| Research question | Benchmark | Result (scale) | Key finding |
+|---|---|---|---|
+| 01 — Are we searching the right documents? | [FinRank](https://github.com/ElvisChen-goodday/finrank-baselines) | **R@10 38.3 → 60.9 (+22.6pp)** with metadata filter; reranker +2.47pp; 1,185 queries / 5,230 passages | Known filing metadata mattered far more than adding a reranker. |
+| 02 — Are we retrieving actual evidence? | [LEDGER](https://github.com/ElvisChen-goodday/ledger-eval) | **rel==2 vs rel>=1: ~12pp spread** on identical predictions; **fine-tuned R@5 42.42** on a 2,000-query subset | Relevance convention and reranker quality dominate the result. |
+| 03 — Are we using the right numbers? | [FinQA](https://github.com/ElvisChen-goodday/finqa-table-qa) | **61.38% strict exe / 62.74% tolerant**; dev 883; 28.5 candidate units/query; FinQANet 61.24% | Candidate-constrained program generation matched the paper baseline on the same development split. |
+| 04 — When should we retrieve again? | [FinLongDocQA](https://github.com/ElvisChen-goodday/finlongdocqa-rag) | **Tol 47.67 → 50.48 (+2.8pp); strict EM 38.17 → 40.29 (+2.1pp)**; 1,462 questions / 97 held-out companies | Selective re-retrieval improved both tolerance and strict EM. |
+| 05 — Does every question need the same pipeline? | [FinDER](https://github.com/ElvisChen-goodday/finder-bench) | **38 ms median router; 88.6% numeric recall; 6.3% narrative misroute**; 679 questions; 77,082 pages | A lightweight router separated numerical and narrative questions without a heavy latency budget. |
+
+Fixed/broken counts are metric-specific: FinLongDocQA reports **EM* 42 fixed / 0 broken**, Tol 42/1, strict EM 32/1. “0 broken” is observed in that run, not a mechanism guarantee.
+† Qwen4-based generation/judge experiments use the same model for judge and generator (Qwen4-35B-A3B); FinQA uses deterministic execution scoring.
 
 ## What didn't work
 
@@ -45,6 +50,8 @@ These findings motivate a common design principle: add a component only when its
 - Publish negative results and document comparability limits.
 
 ## Research boundaries
+
+**No third-party validation. Judge and generator are the same model (Qwen4-35B-A3B) in the Qwen4-based generation/judge experiments; FinQA uses deterministic execution scoring.**
 
 These are five complementary benchmark studies, not a single production deployment. Each uses its own dataset, evaluation protocol and experimental conditions.
 
