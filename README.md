@@ -21,13 +21,14 @@ Across five public financial benchmarks, I study five distinct failure modes in 
 | Research question | Benchmark | Result (scale) | Key finding |
 |---|---|---|---|
 | 01 — Are we searching the right documents? | [FinRank](https://github.com/ElvisChen-goodday/finrank-baselines) | **R@10 38.3 → 60.9 (+22.6pp)** with an **oracle** metadata filter (filing identity given); reranker +2.47pp; unfiltered best 40.79; 1,185 queries / 5,230 passages | When the filing identity is known, structured priors mattered far more than a stronger reranker; 60.9 is a ceiling on ~173 candidates, not a deployable pipeline number. |
-| 02 — Are we retrieving actual evidence? | [LEDGER](https://github.com/ElvisChen-goodday/ledger-eval) | **rel==2 vs rel>=1: ~12pp spread** on identical predictions; **fine-tuned R@5 42.42** on a 2,000-query subset | Relevance convention and reranker quality dominate the result. |
+| 02 — Are we retrieving actual evidence? | [LEDGER](https://github.com/ElvisChen-goodday/ledger-eval) | **rel==2 vs rel>=1: ~12pp spread** on identical predictions; **fine-tuned R@5 42.42** on a 2,000-query subset, **selected config; exploratory** | Relevance convention and reranker quality dominate the result. |
 | 03 — Are we using the right numbers? | [FinQA](https://github.com/ElvisChen-goodday/finqa-table-qa) | **61.38% strict exe / 62.74% tolerant**; dev 883; 28.5 candidate units/query; FinQANet 61.24% | Candidate-constrained program generation matched the paper baseline on the same development split. |
 | 04 — When should we retrieve again? | [FinLongDocQA](https://github.com/ElvisChen-goodday/finlongdocqa-rag) | **Tol 47.67 → 50.48 (+2.8pp); strict EM 38.17 → 40.29 (+2.1pp)**; 1,462 questions / 97 held-out companies | Selective re-retrieval improved both tolerance and strict EM. |
 | 05 — Does every question need the same pipeline? | [FinDER](https://github.com/ElvisChen-goodday/finder-bench) | **38 ms median router; 88.6% numeric recall; 6.3% narrative misroute**; 679 questions; 77,082 pages | A lightweight router separated numerical and narrative questions without a heavy latency budget. |
 
 Fixed/broken counts are metric-specific: FinLongDocQA reports **EM* 42 fixed / 0 broken**, Tol 42/1, strict EM 32/1. “0 broken” is observed in that run, not a mechanism guarantee.
 † Qwen4-based generation/judge experiments use the same model for judge and generator (Qwen4-35B-A3B); FinQA uses deterministic execution scoring.
+‡ LEDGER row 02: 42.42 is the selected ColBERT→CE(30) result on the same 2,000-question eval subset used for selection; exploratory, not held-out.
 
 ## What didn't work
 
