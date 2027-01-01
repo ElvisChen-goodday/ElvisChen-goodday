@@ -17,7 +17,7 @@ The framework turns lessons from five benchmark studies into retrieval and gener
 | How much does knowing the filing help? | [finrank-baselines](https://github.com/ElvisChen-goodday/finrank-baselines) | FinRank | Across 1,185 queries, hybrid Recall@10 rose from **37.91% to 60.94%** with the correct ticker, year and filing type supplied. This **oracle** comparison assumes the system already knows those details. The filtered pool has ~173 candidates; 60.94 is a ceiling, not a deployable pipeline result. |
 | Can a reranker find better evidence? | [ledger-eval](https://github.com/ElvisChen-goodday/ledger-eval) | LEDGER | ColBERT followed by a fine-tuned cross-encoder reached **42.42% Recall@5** under `rel == 2`. I selected and evaluated the configuration on the same 2,000 queries, so the result is **exploratory**. |
 | Can a model select the right numbers and compute the answer? | [finqa-table-qa](https://github.com/ElvisChen-goodday/finqa-table-qa) | FinQA | Constraining program generation to retrieved candidates yielded **61.38% strict execution accuracy**, comparable to FinQANet’s published 61.24% on the same 883 development questions. |
-| When does another search help? | [finlongdocqa-rag](https://github.com/ElvisChen-goodday/finlongdocqa-rag) | FinLongDocQA | Selective re-retrieval improved **strict exact match by 2.12 percentage points** across 1,462 questions from 97 held-out companies. |
+| When does another search help? | [finlongdocqa-rag](https://github.com/ElvisChen-goodday/finlongdocqa-rag) | FinLongDocQA | Selective re-retrieval improved **strict exact match by 1.98 percentage points** across 1,162 held-out questions from 97 companies (the 300-question design subset is excluded). |
 | Can a lightweight router separate numerical and narrative questions? | [finder-bench](https://github.com/ElvisChen-goodday/finder-bench) | FinDER | Across 679 questions, the router identified **88.6%** of numerical questions and misrouted **6.3%** of narrative questions. Median latency was **38 ms** in a separate 210-call test. |
 
 ## How I locate failures
@@ -32,31 +32,29 @@ In [FinLongDocQA](https://github.com/ElvisChen-goodday/finlongdocqa-rag), a judg
 
 ### Did selective re-retrieval help?
 
-I compared the same 1,462 questions before and after the intervention. The last column uses a two-sided exact McNemar test on paired outcomes.
+I compared the same 1,162 held-out questions before and after the intervention; all 300 design questions are excluded. The last column uses a two-sided exact McNemar test on paired outcomes.
 
 | Scoring rule | Before | After | Fixed | Broken | *p* |
 |---|---:|---:|---:|---:|---:|
-| Strict exact match | 38.17% | 40.29% | 32 | 1 | 7.9 × 10⁻⁹ |
-| Numerical tolerance | 47.67% | 50.48% | 42 | 1 | 1.0 × 10⁻¹¹ |
-| Legacy `EM*` | 50.34% | 53.21% | 42 | 0 | 4.5 × 10⁻¹³ |
+| Strict exact match | 37.95% | 39.93% | 23 | 0 | 2.4 × 10⁻⁷ |
+| Numerical tolerance | 47.85% | 50.34% | 30 | 1 | 3.0 × 10⁻⁸ |
+| Legacy `EM*` | 50.00% | 52.58% | 30 | 0 | 1.9 × 10⁻⁹ |
 
-The legacy rule rounds to the reference answer’s decimal precision. **“Zero regressions” describes that rule on this run.** Both other rules detected a regression.
+The legacy rule rounds to the reference answer’s decimal precision. **“Zero regressions” describes that rule on this run, and strict EM also had 0 broken; tolerance found one regression.**
 
 ### What remained unresolved?
 
 ```text
-1,462 questions
-├── 1,217 did not trigger another search
-└──   245 triggered another search
-      ├──  64 ended correct under EM*
-      └── 181 ended incorrect under EM*
-          ├── 160 (88.4%) reference value absent from the 20-page pool
-          └──  21 (11.6%) reference value present in the pool
+1,162 held-out questions
+├── 973 did not trigger another search
+└── 189 triggered another search
+    ├── 46 ended correct under EM*
+    └── 143 ended incorrect under EM*
 ```
 
-The **88.4%** applies only to the 181 unresolved cases above. A calculated answer may never appear verbatim in a report, so an absent value alone does not prove a retrieval failure.
+The full 1,462 exploratory run, which includes the 300 design questions, also has a candidate-pool diagnostic: of its 181 unresolved cases, 160 (88.4%) had the reference value absent from the 20-page pool. That diagnostic is not the 1,162 held-out test and is not independently recomputable from the repository artifacts.
 
-**My next test:** check whether the pages contain the operands needed to compute each answer. Correcting all 21 value-present cases without introducing new errors would add about 1.4 percentage points across the full evaluation set. Auditing the other 160 would tell me whether to expand retrieval or improve reasoning over evidence already available.
+**My next test:** audit the 143 unresolved cases in the 1,162 test to separate candidate-pool misses from reasoning errors. The earlier full-run local diagnostic suggested a +1.4pp ceiling, but it applies to the 1,462 exploratory set, not this test.
 
 ## Engineering trade-offs
 
