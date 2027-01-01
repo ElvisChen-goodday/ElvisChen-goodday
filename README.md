@@ -6,7 +6,7 @@ I study where financial AI systems fail and how to tell whether a fix works. My 
 
 **I treat evaluation as a localisation problem.** A score tells me how often a system failed. To find out why, I trace the evidence from the original filing to the final answer and check how that answer was scored.
 
-[**Financial RAG Evaluation & Audit Framework**](https://github.com/ElvisChen-goodday/financial-rag-eval) · [Audit checklist](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/checklists/audit-red-lines.md) · [Claim register](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/templates/claim-register.csv) · [Case studies](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/docs/case-studies.md)
+[**Financial RAG Evaluation & Audit Framework**](https://github.com/ElvisChen-goodday/financial-rag-eval) · [Audit checklist](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/checklists/audit-red-lines.md) · [Claim register](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/templates/claim-register.csv) · [Five-project self-audit](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/docs/case-studies.md)
 
 The framework turns lessons from five benchmark studies into retrieval and generation scorecards, release gates, and a record of the evidence behind each claim.
 
@@ -46,35 +46,23 @@ The framework turns lessons from five benchmark studies into retrieval and gener
    On FinQA, full candidate coverage was 81.1%: coverage alone cannot tell us whether the model chose the wrong inputs or generated the wrong program. The `DVN/2007/page_58.pdf-2` trace shows why the branches matter: the final answer has `cov_full=true` and uses the correct numbers, but strict scoring fails on a ×100 percent convention; an earlier stage had `cov_full=false` and used 66 instead of 243.
 3. **Test one change at a time.** Keep the baseline and questions matched. Check what the judge can actually see, count corrections and regressions, and weigh the gain against latency and context cost.
 
-## Case study: Where should the next fix go?
+## Worked example: FinQA `DVN/2007/page_58.pdf-2`
 
-In [FinLongDocQA](https://github.com/ElvisChen-goodday/finlongdocqa-rag), a judge reads **the question and the answer, not the retrieved pages**. It can flag a missing answer component and trigger another search. It cannot verify that the pages support the answer.
+Question: *what percentage of the total oil and gas mmboe comes from canada?*
 
-### Did selective re-retrieval help?
+Gold: `24.69136`. Population: FinQA dev 883. These rows are in the shipped per-question JSONs; no model was rerun.
 
-I compared the same 1,162 held-out questions before and after the intervention; all 300 design questions are excluded. The last column uses a two-sided exact McNemar test on paired outcomes.
+| Stage | `cov_full` | Program | Value | Strict | Tolerant |
+|---|---:|---|---:|---:|---:|
+| `+ fine-tuned reranker` (`top5ft`) | false | `divide(60, 66)` | 0.9091 | wrong | wrong |
+| `+ unified pool` (`unified8`) | true | `divide(60, 243)` | 0.2469 | wrong | correct |
+| final (`qwen3_4b_lora_v2`) | true | `divide(60, 243)` | 0.2469 | wrong | correct |
 
-| Scoring rule | Before | After | Fixed | Broken | *p* |
-|---|---:|---:|---:|---:|---:|
-| Strict exact match | 37.95% | 39.93% | 23 | 0 | 2.4 × 10⁻⁷ |
-| Numerical tolerance | 47.85% | 50.34% | 30 | 1 | 3.0 × 10⁻⁸ |
-| Legacy `EM*` | 50.00% | 52.58% | 30 | 0 | 1.9 × 10⁻⁹ |
+**1. Define what counts as correct.** Under strict execution accuracy, `0.2469 ≠ 24.69136`, so the final answer is wrong. Under tolerant scoring it is correct because `0.2469 × 100 = 24.69136`. Before blaming the retriever, first decide whether the scoring contract accepts the percent convention.
 
-The legacy rule rounds to the reference answer’s decimal precision. **“Zero regressions” describes that rule on this run, and strict EM also had 0 broken; tolerance found one regression.**
+**2. Trace the evidence.** In the final row, candidate coverage (`cov_full`) is true, there are 8 candidates, `used=[A1, A2]`, and the program parses and executes. The required numbers reached the model; the mismatch is a ×100 unit convention. In the earlier `top5ft` row, however, `cov_full=false` and the program uses 66 instead of 243: at that stage the evidence really did not reach the model.
 
-### What remained unresolved?
-
-```text
-1,162 held-out questions
-├── 973 did not trigger another search
-└── 189 triggered another search
-    ├── 46 ended correct under EM*
-    └── 143 ended incorrect under EM*
-```
-
-The full 1,462 exploratory run, which includes the 300 design questions, also has a candidate-pool diagnostic: of its 181 unresolved cases, 160 (88.4%) had the reference value absent from the 20-page pool. That diagnostic is not the 1,162 held-out test and is not independently recomputable from the repository artifacts.
-
-**My next test:** audit the 143 unresolved cases in the 1,162 test to separate candidate-pool misses from reasoning errors. The earlier full-run local diagnostic suggested a +1.4pp ceiling, but it applies to the 1,462 exploratory set, not this test.
+**3. Test one change at a time.** Moving one stage from `+ fine-tuned reranker` to `+ unified pool` makes this question `cov_full=true` and tolerant-correct, but on all 883 questions it gives **44 strict fixes / 48 breaks** and lowers strict accuracy from **55.83% to 55.38%**. One repaired question is not evidence that the stage is better. Report paired fixed/broken before keeping a change, and test the ×100 convention as a scoring/parser decision rather than changing the retriever blindly.
 
 ## Engineering trade-offs
 
@@ -93,6 +81,6 @@ Two notes on the table:
 
 - **Scope:** Five separate benchmark studies, not one production deployment. The framework summarises these studies and introduces no additional results.
 - **Verification:** Each benchmark repository includes `verify_results.py` and a GitHub Actions workflow. They check selected claims against published artifacts without rerunning the full experiments. There has been no independent third-party validation.
-- **Audit trail:** Each benchmark repository now links a retrospective Evaluation Card, Claim Register and G0–G5 gap audit; the cross-project index is the [case studies](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/docs/case-studies.md) page. These are self-audits, not third-party validations.
+- **Audit trail:** Each benchmark repository now links a retrospective Evaluation Card, Claim Register and G0–G5 gap audit; the cross-project index is the [five-project self-audit](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/docs/case-studies.md) page. These are self-audits, not third-party validations.
 - **Judge independence:** In the Qwen4 experiments, Qwen4-35B-A3B served as both generator and judge. FinQA uses deterministic program execution for scoring.
 - **My role:** I designed the experiments, debugged the pipelines, verified the results and made the technical decisions. The implementation code was AI-generated.
