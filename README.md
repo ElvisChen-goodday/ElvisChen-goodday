@@ -6,7 +6,7 @@ I study where financial AI systems fail and how to tell whether a fix works. My 
 
 **I treat evaluation as a localisation problem.** A score tells me how often a system failed. To find out why, I trace the evidence from the original filing to the final answer and check how that answer was scored.
 
-[**Financial RAG Evaluation & Audit Framework**](https://github.com/ElvisChen-goodday/financial-rag-eval) · [Audit checklist](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/checklists/audit-red-lines.md) · [Claim register](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/templates/claim-register.csv)
+[**Financial RAG Evaluation & Audit Framework**](https://github.com/ElvisChen-goodday/financial-rag-eval) · [Audit checklist](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/checklists/audit-red-lines.md) · [Claim register](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/templates/claim-register.csv) · [Case studies](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/docs/case-studies.md)
 
 The framework turns lessons from five benchmark studies into retrieval and generation scorecards, release gates, and a record of the evidence behind each claim.
 
@@ -73,5 +73,6 @@ Two notes on the table:
 
 - **Scope:** Five separate benchmark studies, not one production deployment. The framework summarises these studies and introduces no additional results.
 - **Verification:** Each benchmark repository includes `verify_results.py` and a GitHub Actions workflow. They check selected claims against published artifacts without rerunning the full experiments. There has been no independent third-party validation.
+- **Audit trail:** Each benchmark repository now links a retrospective Evaluation Card, Claim Register and G0–G5 gap audit; the cross-project index is the [case studies](https://github.com/ElvisChen-goodday/financial-rag-eval/blob/main/docs/case-studies.md) page. These are self-audits, not third-party validations.
 - **Judge independence:** In the Qwen4 experiments, Qwen4-35B-A3B served as both generator and judge. FinQA uses deterministic program execution for scoring.
 - **My role:** I designed the experiments, debugged the pipelines, verified the results and made the technical decisions. The implementation code was AI-generated.
