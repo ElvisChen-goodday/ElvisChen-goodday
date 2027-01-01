@@ -23,7 +23,27 @@ The framework turns lessons from five benchmark studies into retrieval and gener
 ## How I locate failures
 
 1. **Define what counts as correct.** Specify the scoring rule, parser, relevance threshold and evaluation population. On LEDGER, switching between `rel == 2` and `rel >= 1` shifted recall by about 12 percentage points without changing the predictions.
-2. **Trace the evidence.** Check whether the candidate pool contains the required evidence, whether it survives ranking and reaches the model, and whether the answer parses and scores correctly. On FinQA, full candidate coverage was 81.1%. Coverage alone cannot tell us whether the model chose the wrong inputs or generated the wrong program.
+2. **Trace the evidence.** Work backward from the final answer. First check whether it is actually wrong under the scoring contract, then whether the output parsed and executed, then whether the required evidence reached the model's context, and only then move back through ranking, candidates, routing and parsing:
+
+   ```text
+   Final answer wrong
+   ├── Measurement: is it actually wrong under the scoring contract?
+   │   └── scoring rule / parser / gold / tolerance / percent convention
+   ├── Output: did the answer parse and execute?
+   │   └── no → output contract / parser / executor
+   ├── Context: is the gold evidence in the input sent to the model?
+   │   ├── yes, but the answer is wrong
+   │   │   └── wrong row/year/operand or wrong program → generation
+   │   └── no
+   │       ├── candidate pool has it, but top-K misses → reranker / CE / depth
+   │       ├── candidate pool has it, but context is truncated → token budget
+   │       └── candidate pool lacks it → candidate recall
+   │           ├── routing/filter removed it → route
+   │           ├── retrieval missed it → retriever / query / index
+   │           └── parsing lost it → corpus / table / cell parsing
+   └── LLM judge (if used): calibration / what the judge can see
+   ```
+   On FinQA, full candidate coverage was 81.1%: coverage alone cannot tell us whether the model chose the wrong inputs or generated the wrong program. The `DVN/2007/page_58.pdf-2` trace shows why the branches matter: the final answer has `cov_full=true` and uses the correct numbers, but strict scoring fails on a ×100 percent convention; an earlier stage had `cov_full=false` and used 66 instead of 243.
 3. **Test one change at a time.** Keep the baseline and questions matched. Check what the judge can actually see, count corrections and regressions, and weigh the gain against latency and context cost.
 
 ## Case study: Where should the next fix go?
